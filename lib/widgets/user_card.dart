@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
 
 import '../models/user.dart';
+import '../screens/user_detail_screen.dart';
 
-/// Widget untuk menampilkan satu kartu user.
 class UserCard extends StatelessWidget {
   final User user;
-  final VoidCallback? onTap;
-  const UserCard({super.key, required this.user, this.onTap});
+
+  const UserCard({super.key, required this.user});
+
   @override
   Widget build(BuildContext context) {
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      elevation: 2,
       child: ListTile(
         leading: CircleAvatar(
           backgroundColor: Colors.deepPurple,
@@ -36,8 +38,17 @@ class UserCard extends StatelessWidget {
             ),
           ],
         ),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: onTap,
+        trailing: const Icon(Icons.chevron_right, color: Colors.deepPurple),
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) {
+                return UserDetailScreen(user: user);
+              },
+            ),
+          );
+        },
       ),
     );
   }

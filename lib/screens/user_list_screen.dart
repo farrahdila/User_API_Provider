@@ -1,32 +1,57 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../models/user.dart';
 import '../providers/user_provider.dart';
 import '../widgets/user_card.dart';
 
-/// Halaman untuk menampilkan daftar user dari API.
-///
-/// Halaman ini menggunakan [Consumer] untuk mengakses state
-/// dari [UserProvider] dan menampilkan data secara reaktif.
 class UserListScreen extends StatefulWidget {
   const UserListScreen({super.key});
+
   @override
   State<UserListScreen> createState() => _UserListScreenState();
 }
 
 class _UserListScreenState extends State<UserListScreen> {
+  final TextEditingController _searchController = TextEditingController();
+
+  String _searchQuery = '';
+
   @override
   void initState() {
     super.initState();
-    // Muat data setelah frame pertama
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<UserProvider>().fetchUsers();
+    });
+
+    _searchController.addListener(() {
+      setState(() {
+        _searchQuery = _searchController.text.toLowerCase();
+      });
     });
   }
 
   @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    // Latihan 3: Menggunakan context.select
+    final isLoading = context.select((UserProvider p) => p.isLoading);
+
+    final users = context.select((UserProvider p) => p.users);
+
+    final error = context.select((UserProvider p) => p.error);
+
+    // Latihan 2: Filter berdasarkan nama atau email
+    final filteredUsers = users.where((user) {
+      return user.name.toLowerCase().contains(_searchQuery) ||
+          user.email.toLowerCase().contains(_searchQuery);
+    }).toList();
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Daftar Pengguna'),
@@ -35,119 +60,47 @@ class _UserListScreenState extends State<UserListScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
+            tooltip: 'Force Refresh',
             onPressed: () {
-              context.read<UserProvider>().refresh();
+              context.read<UserProvider>().fetchUsers(forceRefresh: true);
             },
-            tooltip: 'Muat ulang',
           ),
         ],
       ),
-      body: Consumer<UserProvider>(
-        builder: (context, provider, child) {
-          // Loading state
-          if (provider.isLoading) {
-            return const Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 16),
-                  Text('Memuat data...'),
-                ],
-              ),
-            );
-          }
-          // Error state
-          if (provider.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24.0),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(
-                      Icons.error_outline,
-                      size: 64,
-                      color: Colors.red,
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Terjadi Kesalahan',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      provider.errorMessage!,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.grey),
-                    ),
-                    const SizedBox(height: 24),
-                    ElevatedButton.icon(
-                      onPressed: () {
-                        context.read<UserProvider>().fetchUsers();
-                      },
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('Coba Lagi'),
-                    ),
-                  ],
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: TextField(
+              controller: _searchController,
+              decoration: InputDecoration(
+                hintText: 'Cari nama atau email...',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: IconButton(
+                  icon: const Icon(Icons.clear),
+                  onPressed: () {
+                    _searchController.clear();
+                  },
                 ),
-              ),
-            );
-          }
-          // Empty state
-          if (provider.isEmpty) {
-            return const Center(child: Text('Tidak ada data pengguna'));
-          }
-          // Success state
-          return RefreshIndicator(
-            onRefresh: () async {
-              await context.read<UserProvider>().refresh();
-            },
-            child: ListView.builder(
-              itemCount: provider.users.length,
-              itemBuilder: (context, index) {
-                final user = provider.users[index];
-                return UserCard(user: user, onTap: () => _showUserDetail(user));
-              },
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  void _showUserDetail(User user) {
-    showModalBottomSheet(
-      context: context,
-      builder: (context) => Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              user.name,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            Text('Username: ${user.username}'),
-            Text('Email: ${user.email}'),
-            Text('Telepon: ${user.phone}'),
-            Text('Website: ${user.website}'),
-            Text('Perusahaan: ${user.company.name}'),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Tutup'),
+                border: const OutlineInputBorder(),
               ),
             ),
-          ],
-        ),
+          ),
+          Expanded(
+            child: isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : error != null
+                ? Center(child: Text(error))
+                : filteredUsers.isEmpty
+                ? const Center(child: Text('Pengguna tidak ditemukan'))
+                : ListView.builder(
+                    itemCount: filteredUsers.length,
+                    itemBuilder: (context, index) {
+                      return UserCard(user: filteredUsers[index]);
+                    },
+                  ),
+          ),
+        ],
       ),
     );
   }

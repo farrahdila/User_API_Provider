@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../models/user.dart';
+import '../models/post.dart';
 
 /// Service untuk komunikasi HTTP dengan REST API.
 ///
@@ -65,6 +66,21 @@ class ApiService {
       throw Exception('Tidak ada koneksi internet. Periksa jaringan Anda.');
     } catch (e) {
       throw Exception('Terjadi kesalahan: $e');
+    }
+  }
+
+  /// Method untuk mengambil data posts dari API JSONPlaceholder
+  Future<List<Post>> getPosts() async {
+    final response = await http.get(
+      Uri.parse('https://jsonplaceholder.typicode.com/posts'),
+    );
+
+    if (response.statusCode == 200) {
+      final List<dynamic> data = jsonDecode(response.body);
+
+      return data.map((json) => Post.fromJson(json)).toList();
+    } else {
+      throw Exception('Gagal mengambil data posts');
     }
   }
 
